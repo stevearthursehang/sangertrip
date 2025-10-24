@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Mail;
+
+use App\Models\Payment;
+use Illuminate\Bus\Queueable;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Mail\Mailables\Attachment;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Storage;
+
+class PaymentConfirmation extends Mailable
+{
+    use Queueable, SerializesModels;
+
+    public Payment $payment;
+    public ?string $invoicePath;
+
+    /**
+     * Create a new message instance.
+     */
+    public function __construct(Payment $payment, ?string $invoicePath = null)
+    {
+        $this->payment = $payment;
+        $this->invoicePath = $invoicePath;
+    }
+
+    /**
+     * Get the message envelope.
+     */
+    public function envelope(): Envelope
+    {
+        return new Envelope(
+            subject: 'Payment Confirmation - ' . $this->payment->reservation->booking_reference,
+        );
+    }
+
+    /**
+     * Get the message content definition.
+     */
+    public function content(): Content
+    {
+        return new Content(
+            view: 'emails.payment-confirmation',
+            with: [
+                'payment' => $this->payment,
+                'reservation' => $this->payment->reservation,
+            ],
+        );
+    }
+
+    /**
+     * Get the attachments for the message.
+     *
+     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
+     */
+    public function attachments(): array
+    {
+        $attachments = [];
+
+        if ($this->invoicePath && Storage::exists($this->invoicePath)) {
+            $attachments[] = Attachment::fromStorage($this->invoicePath)
+                ->as('invoice.pdf')
+                ->withMime('application/pdf');
+        }
+
+        return $attachments;
+    }
+}
